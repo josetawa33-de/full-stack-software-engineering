@@ -1,3 +1,4 @@
+
 import {
   Body,
   Controller,
@@ -8,37 +9,50 @@ import {
 } from '@nestjs/common';
 
 import { CommunitiesService } from './communities.service.js';
-import type { Community } from './community.interface.js';
+import { MembershipsService } from '../memberships/memberships.service.js';
+
+import { CreateCommunityDto } from './dto/create-community.dto.js';
+import { CreateMembershipDto } from '../memberships/dto/create-membership.dto.js';
+
+import { ParseObjectIdPipe } from '../../common/pipes/parse-object-id.pipe.js';
+
+import type { CommunityDocument } from './schemas/community.schema.js';
+import type { MembershipDocument } from '../memberships/schemas/membership.schema.js';
 
 @Controller('communities')
 export class CommunitiesController {
   constructor(
     private readonly communitiesService: CommunitiesService,
+    private readonly membershipsService: MembershipsService,
   ) {}
 
-  // GET /api/communities
-  // GET /api/communities?search=technology
   @Get()
-  findAll(@Query('search') search?: string): Community[] {
+  findAll(
+    @Query('search') search?: string,
+  ): Promise<CommunityDocument[]> {
     return this.communitiesService.findAll(search);
   }
 
-  // GET /api/communities/:id
   @Get(':id')
-  findOne(@Param('id') id: string): Community {
+  findOne(
+    @Param('id', ParseObjectIdPipe) id: string,
+  ): Promise<CommunityDocument> {
     return this.communitiesService.findOne(id);
   }
 
-  // POST /api/communities
   @Post()
   create(
-    @Body()
-    data: {
-      name: string;
-      description: string;
-      type: string;
-    },
-  ): Community {
+    @Body() data: CreateCommunityDto,
+  ): Promise<CommunityDocument> {
     return this.communitiesService.create(data);
+  }
+
+  // POST /api/communities/:id/members
+  @Post(':id/members')
+  addMember(
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Body() data: CreateMembershipDto,
+  ): Promise<MembershipDocument> {
+    return this.membershipsService.addMember(id, data);
   }
 }

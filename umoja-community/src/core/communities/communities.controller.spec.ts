@@ -1,95 +1,103 @@
 
 import { Test, TestingModule } from '@nestjs/testing';
-import { NotFoundException } from '@nestjs/common';
+import { CommunitiesController } from './communities.controller.js';
 import { CommunitiesService } from './communities.service.js';
+import { MembershipsService } from '../memberships/memberships.service.js';
 
-describe('CommunitiesService', () => {
-  let service: CommunitiesService;
+describe('CommunitiesController', () => {
+  let controller: CommunitiesController;
+
+  const communitiesService = {
+    findAll: vi.fn(),
+    findOne: vi.fn(),
+    create: vi.fn(),
+  };
+
+  const membershipsService = {
+    addMember: vi.fn(),
+  };
 
   beforeEach(async () => {
+    vi.clearAllMocks();
+
     const module: TestingModule = await Test.createTestingModule({
-      providers: [CommunitiesService],
+      controllers: [CommunitiesController],
+      providers: [
+        {
+          provide: CommunitiesService,
+          useValue: communitiesService,
+        },
+        {
+          provide: MembershipsService,
+          useValue: membershipsService,
+        },
+      ],
     }).compile();
 
-    service = module.get<CommunitiesService>(CommunitiesService);
+    controller = module.get<CommunitiesController>(
+      CommunitiesController,
+    );
   });
 
   it('should be defined', () => {
-    expect(service).toBeDefined();
+    expect(controller).toBeDefined();
   });
 
-  describe('create', () => {
-    it('should create and store a new community', () => {
-      const community = service.create({
-        name: 'Kakuma Developers',
-        description: 'A community for developers in Kakuma',
-        type: 'Technology',
-      });
+  it('should return all communities', async () => {
+    const communities = [{ name: 'Kakuma Developers' }];
+    communitiesService.findAll.mockResolvedValue(communities);
 
-      expect(community.id).toBeDefined();
-      expect(community.name).toBe('Kakuma Developers');
-      expect(community.description).toBe(
-        'A community for developers in Kakuma',
-      );
-      expect(community.type).toBe('Technology');
-      expect(community.createdAt).toBeInstanceOf(Date);
-      expect(service.findAll()).toContainEqual(community);
-    });
+    await expect(controller.findAll()).resolves.toEqual(communities);
+    expect(communitiesService.findAll).toHaveBeenCalledWith(undefined);
   });
 
-  describe('findAll', () => {
-    beforeEach(() => {
-      service.create({
-        name: 'Kakuma Developers',
-        description: 'Technology discussions',
-        type: 'Technology',
-      });
+  it('should return communities matching a search term', async () => {
+    const communities = [{ name: 'Technology Community' }];
+    communitiesService.findAll.mockResolvedValue(communities);
 
-      service.create({
-        name: 'Education Support',
-        description: 'Learning and education',
-        type: 'Education',
-      });
-    });
-
-    it('should return all communities', () => {
-      expect(service.findAll()).toHaveLength(2);
-    });
-
-    it('should return communities matching a search term', () => {
-      const results = service.findAll('Kakuma');
-
-      expect(results).toHaveLength(1);
-      expect(results[0].name).toBe('Kakuma Developers');
-    });
-
-    it('should search without considering letter case', () => {
-      const results = service.findAll('kakuma');
-
-      expect(results).toHaveLength(1);
-      expect(results[0].name).toBe('Kakuma Developers');
-    });
-
-    it('should return all communities when the search is empty', () => {
-      expect(service.findAll('')).toHaveLength(2);
-    });
+    await expect(controller.findAll('technology')).resolves.toEqual(
+      communities,
+    );
+    expect(communitiesService.findAll).toHaveBeenCalledWith('technology');
   });
 
-  describe('findOne', () => {
-    it('should return a community with the requested ID', () => {
-      const created = service.create({
-        name: 'Kakuma Developers',
-        description: 'A technology community',
-        type: 'Technology',
-      });
+  it('should return a community by ID', async () => {
+    const community = { name: 'Kakuma Developers' };
+    communitiesService.findOne.mockResolvedValue(community);
 
-      expect(service.findOne(created.id)).toEqual(created);
-    });
+    await expect(controller.findOne('community-id')).resolves.toEqual(
+      community,
+    );
+  });
 
-    it('should throw NotFoundException for an invalid ID', () => {
-      expect(() => service.findOne('invalid-id')).toThrow(
-        NotFoundException,
-      );
-    });
+  it('should create a community', async () => {
+    const data = {
+      name: 'Kakuma Developers',
+      description: 'A technology community',
+      type: 'Technology',
+      createdBy: '507f1f77bcf86cd799439011',
+    };
+    const community = { ...data, slug: 'kakuma-developers' };
+
+    communitiesService.create.mockResolvedValue(community);
+
+    await expect(controller.create(data)).resolves.toEqual(community);
+    expect(communitiesService.create).toHaveBeenCalledWith(data);
+  });
+
+  it('should add a member to a community', async () => {
+    const data = { userId: '507f1f77bcf86cd799439012' };
+    const membership = { ...data, role: 'member' };
+
+    membershipsService.addMember.mockResolvedValue(membership);
+
+    await expect(
+      controller.addMember('community-id', data),
+    ).resolves.toEqual(membership);
+
+    expect(membershipsService.addMember).toHaveBeenCalledWith(
+      'community-id',
+      data,
+    );
   });
 });
